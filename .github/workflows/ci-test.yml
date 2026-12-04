@@ -32,5 +32,7 @@ jobs:
             sudo /tmp/nsjail-$v -Mo --chroot / --user 0 --group 0 --disable_clone_newuser --disable_clone_newnet -B /tmp \
               --seccomp_unotify --seccomp_unotify_report /tmp/rep-$v \
               -- /bin/sh -c 'touch /tmp/t; chmod 600 /tmp/t; node -e "require(\"fs\").fstatSync(0)"; /tmp/emptypath' ; echo "exit=$?"
-            sudo cat /tmp/rep-$v 2>&1 || true
+            sudo cat /tmp/rep-$v > /tmp/rep-$v.txt 2>&1 || true
+            echo "--- $v: entries with an empty path ---"; grep -c '^  path: ""' /tmp/rep-$v.txt || true
+            echo "--- $v: paths hit by fd-based calls ---"; grep -B1 -A200 '^  path: "\(/etc/hostname\|/usr\|/usr/bin/true\|\)"' /tmp/rep-$v.txt | grep -E 'path:|name:|dirfd' | head -60
           done

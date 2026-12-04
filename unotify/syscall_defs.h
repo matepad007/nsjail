@@ -223,14 +223,6 @@ static constexpr SyscallDef kTracedSyscalls[] = {
 	{__NR_fchownat, "fchownat", "fchownat", SyscallCategory::FS,
 	    {A::DIRFD, A::PATH, A::UID, A::GID, A::ATFLAGS, A::SKIP}},
 #endif /* __NR_fchownat */
-	/*
-	 * fchmodat2(dirfd, path, mode, flags) is what glibc 2.39+ uses for
-	 * fchmodat() and chmod(), the same way faccessat2 replaced faccessat above.
-	 */
-#ifdef __NR_fchmodat2
-	{__NR_fchmodat2, "fchmodat2", "fchmodat2", SyscallCategory::FS,
-	    {A::DIRFD, A::PATH, A::OCTAL, A::ATFLAGS, A::SKIP, A::SKIP}},
-#endif /* __NR_fchmodat2 */
 #ifdef __NR_readlinkat
 	{__NR_readlinkat, "readlinkat", "readlinkat", SyscallCategory::FS,
 	    {A::DIRFD, A::PATH, A::SKIP, A::SKIP, A::SKIP, A::SKIP}},
