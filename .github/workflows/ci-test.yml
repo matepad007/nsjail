@@ -1,0 +1,35 @@
+name: unotify-test
+on:
+  push:
+    branches: [ci-test]
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq autoconf bison flex gcc g++ git libprotobuf-dev libnl-route-3-dev libtool make pkg-config protobuf-compiler
+          ldd --version | head -1; uname -r
+      - name: build patched
+        run: make -j4 && cp nsjail /tmp/nsjail-new
+      - name: build base
+        run: |
+          git checkout -q ec259a3 -- unotify Makefile
+          make -j4 && cp nsjail /tmp/nsjail-old
+          git checkout -q HEAD -- unotify Makefile
+      - name: scenario
+        run: |
+          for v in old new; do
+            echo "===== $v ====="
+            rm -f /tmp/rep-$v
+            sudo /tmp/nsjail-$v -Mo --chroot / --user 0 --group 0 --disable_clone_newuser --disable_clone_newnet \
+              --seccomp_unotify --seccomp_unotify_report /tmp/rep-$v --rlimit_as inf --rlimit_nofile inf --rlimit_nproc inf --rlimit_fsize inf \
+              -- /bin/sh -c 'cat /etc/hostname >/dev/null; touch /tmp/t; chmod 600 /tmp/t; stat /etc/hostname >/dev/null; exec /bin/true' ; echo "exit=$?"
+            cat /tmp/rep-$v 2>&1 | head -300
+          done
