@@ -32,5 +32,5 @@ jobs:
             sudo /tmp/nsjail-$v -Mo --chroot / --user 0 --group 0 --disable_clone_newuser --disable_clone_newnet -B /tmp \
               --seccomp_unotify --seccomp_unotify_report /tmp/rep-$v \
               -- /bin/sh -c 'touch /tmp/t; chmod 600 /tmp/t; node -e "require(\"fs\").fstatSync(0)"; /tmp/emptypath' ; echo "exit=$?"
-            cat /tmp/rep-$v 2>&1
+            sudo cat /tmp/rep-$v 2>&1 || true
           done
