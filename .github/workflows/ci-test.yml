@@ -15,24 +15,20 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq autoconf bison flex gcc g++ git libprotobuf-dev libnl-route-3-dev libtool make pkg-config protobuf-compiler
-          ldd --version | head -1; uname -r
-      - name: build patched
-        run: make -j4 && cp nsjail /tmp/nsjail-new
-      - name: build base
+      - name: green (fixed decoder)
         run: |
-          git checkout -q ec259a3 -- unotify Makefile
-          make -j4 && cp nsjail /tmp/nsjail-old
-          git checkout -q HEAD -- unotify Makefile
-      - name: scenario
+          make -j4
+          make tests/unotify_empty_path_helper
+          sudo make test-unotify-empty-path
+          sudo ./tests/unotify_empty_path.sh ./nsjail ./tests/unotify_empty_path_helper
+      - name: red (decoder reverted to master)
         run: |
-          gcc -O0 -o /tmp/emptypath .github/emptypath.c
-          for v in old new; do
-            echo "===== $v ====="
-            rm -f /tmp/rep-$v
-            sudo /tmp/nsjail-$v -Mo --chroot / --user 0 --group 0 --disable_clone_newuser --disable_clone_newnet -B /tmp \
-              --seccomp_unotify --seccomp_unotify_report /tmp/rep-$v \
-              -- /bin/sh -c 'touch /tmp/t; chmod 600 /tmp/t; node -e "require(\"fs\").fstatSync(0)"; /tmp/emptypath' ; echo "exit=$?"
-            sudo cat /tmp/rep-$v > /tmp/rep-$v.txt 2>&1 || true
-            echo "--- $v: entries with an empty path ---"; grep -c '^  path: ""' /tmp/rep-$v.txt || true
-            echo "--- $v: paths hit by fd-based calls ---"; grep -B1 -A200 '^  path: "\(/etc/hostname\|/usr\|/usr/bin/true\|\)"' /tmp/rep-$v.txt | grep -E 'path:|name:|dirfd' | head -60
-          done
+          git checkout -q ec259a3 -- unotify
+          make -j4
+          if sudo ./tests/unotify_empty_path.sh ./nsjail ./tests/unotify_empty_path_helper; then echo "test passed on the old decoder"; exit 1; fi
+          echo "failed on the old decoder as expected"
+      - name: full make test with the fix
+        run: |
+          git checkout -q HEAD -- unotify
+          make -j4
+          sudo make test 2>&1 | tail -30
