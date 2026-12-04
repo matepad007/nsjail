@@ -17,7 +17,7 @@ report=$(mktemp "${TMPDIR:-/tmp}/nsjail-unotify-report.XXXXXXXX")
 trap 'rm -f "$report"' EXIT HUP INT TERM
 
 run() {
-    "$nsjail_bin" -q -Mo --chroot / --disable_clone_newuser --disable_clone_newnet \
+    "$nsjail_bin" -q -Mo --chroot / --user 0 --group 0 --disable_clone_newuser --disable_clone_newnet \
         --seccomp_unotify --seccomp_unotify_report "$report" -- "$@"
 }
 
