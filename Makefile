@@ -335,7 +335,7 @@ unotify/unotify.o: unotify/syscall.h util.h
 unotify/stats.o: unotify/stats.h nsjail.h config.pb.h unotify/record.h
 unotify/stats.o: unotify/unotify.pb.h logs.h util.h
 unotify/syscall.o: unotify/syscall.h unotify/record.h unotify/unotify.pb.h
-unotify/syscall.o: logs.h macros.h unotify/syscall_defs.h util.h nsjail.h
+unotify/syscall.o: logs.h macros.h missing_defs.h unotify/syscall_defs.h util.h nsjail.h
 unotify/syscall.o: config.pb.h
 util.o: util.h nsjail.h config.pb.h logs.h macros.h missing_defs.h
 nstun/nstun.o: nstun/nstun.h nstun/core.h nstun/buffer_budget.h
