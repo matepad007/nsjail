@@ -13,8 +13,12 @@ if [ "$(uname -s)" != Linux ] || [ "$(id -u)" -ne 0 ]; then
     exit 77
 fi
 
-report=$(mktemp "${TMPDIR:-/tmp}/nsjail-unotify-report.XXXXXXXX")
-trap 'rm -f "$report"' EXIT HUP INT TERM
+# The jail drops CAP_DAC_OVERRIDE, so keep the helper where any user can read it.
+workdir=$(mktemp -d "${TMPDIR:-/tmp}/nsjail-unotify-empty-path.XXXXXXXX")
+chmod 755 "$workdir"
+trap 'rm -rf "$workdir"' EXIT HUP INT TERM
+report=$workdir/report
+cp "$helper" "$workdir/helper"
 
 run() {
     "$nsjail_bin" -q -Mo --chroot / --user 0 --group 0 --disable_clone_newuser --disable_clone_newnet \
@@ -26,7 +30,7 @@ if ! run /bin/true; then
     exit 77
 fi
 
-target=$(realpath "$helper")
+target=$(realpath "$workdir/helper")
 run "$target" "$target"
 
 awk -v target="$target" '
