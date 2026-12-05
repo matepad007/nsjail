@@ -21,10 +21,10 @@ jobs:
           sudo ./tests/traffic_rule_order_test.sh ./nsjail
       - name: existing traffic tests
         run: |
-          sudo ./nsjail --config tests/traffic-rules.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
-          sudo ./nsjail --config tests/traffic-mixed.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
-          sudo ./nsjail --config tests/traffic-drop-tcp4.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
-          sudo ./nsjail --config tests/traffic-drop-udp6.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
+          rc=0; sudo ./nsjail --config tests/traffic-rules.cfg -q -t 1 -- /bin/bash -c 'sleep 10' || rc=$?; echo \"rc=$rc\"; test $rc -eq 137
+          rc=0; sudo ./nsjail --config tests/traffic-mixed.cfg -q -t 1 -- /bin/bash -c 'sleep 10' || rc=$?; echo \"rc=$rc\"; test $rc -eq 137
+          rc=0; sudo ./nsjail --config tests/traffic-drop-tcp4.cfg -q -t 1 -- /bin/bash -c 'sleep 10' || rc=$?; echo \"rc=$rc\"; test $rc -eq 137
+          rc=0; sudo ./nsjail --config tests/traffic-drop-udp6.cfg -q -t 1 -- /bin/bash -c 'sleep 10' || rc=$?; echo \"rc=$rc\"; test $rc -eq 137
       - name: red (net.cc from master)
         run: |
           git checkout -q origin/master -- net.cc
