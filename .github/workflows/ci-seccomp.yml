@@ -19,17 +19,19 @@ jobs:
         run: |
           make -j4
           set +e
-          ./nsjail -q -Mo --chroot / --user 99999 --group 99999 --seccomp_policy '' -- /bin/true; echo "empty -P exit=$?"; test $? -eq 255
+          sudo ./nsjail -Mo --chroot / --user 99999 --group 99999 --seccomp_policy '' -- /bin/true > /tmp/o1 2>&1; rc=$?; cat /tmp/o1; echo "empty -P exit=$rc"
+          test $rc -eq 255 && grep -q "seccomp_policy_file is set but empty" /tmp/o1 || exit 1
           printf 'seccomp_policy_file: ""\nmode: ONCE\n' > /tmp/e.cfg
-          ./nsjail -q --config /tmp/e.cfg --chroot / --user 99999 --group 99999 -- /bin/true; rc=$?; echo "empty cfg exit=$rc"; test $rc -eq 255
-          echo 'ALLOW { read, write, exit, exit_group, brk, mmap, munmap, rt_sigaction, rt_sigprocmask, arch_prctl, set_tid_address, set_robust_list, rseq, prlimit64, getrandom, openat, close, fstat, newfstatat, pread64, access, execve, mprotect, futex, uname, readlink, lseek, ioctl, getpid, sysinfo, faccessat2, faccessat, statx, getuid, geteuid, getgid, getegid } DEFAULT KILL' > /tmp/p.policy
-          ./nsjail -q -Mo --chroot / --user 99999 --group 99999 -P /tmp/p.policy -- /bin/true; rc=$?; echo "valid -P exit=$rc"; test $rc -eq 0
-          ./nsjail -q -Mo --chroot / --user 99999 --group 99999 -- /bin/true; rc=$?; echo "no -P exit=$rc"; test $rc -eq 0
+          sudo ./nsjail --config /tmp/e.cfg --chroot / --user 99999 --group 99999 -- /bin/true > /tmp/o2 2>&1; rc=$?; cat /tmp/o2; echo "empty cfg exit=$rc"
+          test $rc -eq 255 && grep -q "seccomp_policy_file is set but empty" /tmp/o2 || exit 1
+          echo 'ALLOW { read, write, exit, exit_group, brk, mmap, munmap, rt_sigaction, rt_sigprocmask, arch_prctl, set_tid_address, set_robust_list, rseq, prlimit64, getrandom, openat, close, fstat, newfstatat, pread64, access, execve, mprotect, futex, uname, readlink, lseek, ioctl, getpid, sysinfo, faccessat2, faccessat, statx, getuid, geteuid, getgid, getegid, read, pread64, getdents64 } DEFAULT KILL' > /tmp/p.policy
+          sudo ./nsjail -q -Mo --chroot / --user 99999 --group 99999 -P /tmp/p.policy -- /bin/true; rc=$?; echo "valid -P exit=$rc"; test $rc -eq 0 || exit 1
+          sudo ./nsjail -q -Mo --chroot / --user 99999 --group 99999 -- /bin/true; rc=$?; echo "no -P exit=$rc"; test $rc -eq 0 || exit 1
       - name: red (sandbox.cc from master)
         run: |
           git checkout -q origin/master -- sandbox.cc
           make -j4
-          ./nsjail -q -Mo --chroot / --user 99999 --group 99999 --seccomp_policy '' -- /bin/true; rc=$?; echo "master empty -P exit=$rc"; test $rc -eq 0
+          sudo ./nsjail -q -Mo --chroot / --user 99999 --group 99999 --seccomp_policy '' -- /bin/true; rc=$?; echo "master empty -P exit=$rc"; test $rc -eq 0
       - name: make test with fix
         run: |
           git checkout -q HEAD -- sandbox.cc
