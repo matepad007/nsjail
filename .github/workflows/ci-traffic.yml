@@ -18,16 +18,16 @@ jobs:
       - name: green (fix)
         run: |
           make -j4
-          ./tests/traffic_rule_order_test.sh ./nsjail
+          sudo ./tests/traffic_rule_order_test.sh ./nsjail
       - name: existing traffic tests
         run: |
-          ./nsjail --config tests/traffic-rules.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
-          ./nsjail --config tests/traffic-mixed.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
-          ./nsjail --config tests/traffic-drop-tcp4.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
-          ./nsjail --config tests/traffic-drop-udp6.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
+          sudo ./nsjail --config tests/traffic-rules.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
+          sudo ./nsjail --config tests/traffic-mixed.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
+          sudo ./nsjail --config tests/traffic-drop-tcp4.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
+          sudo ./nsjail --config tests/traffic-drop-udp6.cfg -q -t 1 -- /bin/bash -c 'sleep 10'; test $? -eq 137
       - name: red (net.cc from master)
         run: |
           git checkout -q origin/master -- net.cc
           make -j4
-          if ./tests/traffic_rule_order_test.sh ./nsjail; then echo "passed on master"; exit 1; fi
+          if sudo ./tests/traffic_rule_order_test.sh ./nsjail; then echo "passed on master"; exit 1; fi
           echo "failed on master as expected"
