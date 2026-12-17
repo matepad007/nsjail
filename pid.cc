@@ -57,7 +57,7 @@ bool initNs(nsj_t* nsj) {
 	 * sandboxed process launched below would silently keep running in the host's PID
 	 * namespace, visible to (and able to signal) other host processes of the same uid.
 	 */
-	pid_t pid = subproc::cloneProc(CLONE_FS, 0);
+	pid_t pid = subproc::cloneProc(CLONE_FS, SIGCHLD);
 	if (pid == -1) {
 		PLOG_E("Couldn't fork the sandboxed process into its own PID namespace");
 		return false;
