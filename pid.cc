@@ -42,7 +42,7 @@ static void forwardSignal(int signo) {
 	}
 }
 
-bool initNs(nsj_t* nsj) {
+bool initNs(nsj_t* nsj, pid_t* expected_parent) {
 	if (nsj->njc.mode() != nsjail::Mode::EXECVE) {
 		return true;
 	}
@@ -64,11 +64,14 @@ bool initNs(nsj_t* nsj) {
 	}
 	if (pid == 0) {
 		/* We're PID 1 of the new namespace now: continue on to become the sandboxee.
-		 * PR_SET_PDEATHSIG is cleared across fork(2), so re-arm it here against our new
-		 * immediate parent (the wait wrapper below), closing the same setup race that
-		 * the top-level EXECVE caller already closes for its own parent. */
-		const pid_t expected_parent = getppid();
-		return contain::setupParentDeathSignal(-1, expected_parent);
+		 * getppid() returns 0 here - our real parent (the wait wrapper below) lives in
+		 * the ancestor namespace, which a namespace's own PID 1 cannot see at all (see
+		 * 'man pid_namespaces'). Update *expected_parent (threaded down through
+		 * containProc()) so the later containPrepareEnv() re-arm of PR_SET_PDEATHSIG -
+		 * cleared across this fork(2) - checks against our actual new parent instead of
+		 * the stale pre-fork value captured by the top-level EXECVE caller. */
+		*expected_parent = getppid();
+		return contain::setupParentDeathSignal(-1, *expected_parent);
 	}
 
 	/*
