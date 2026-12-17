@@ -1,0 +1,37 @@
+name: cpu-affinity-test
+on:
+  push:
+    branches: [cpu-affinity-ci]
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq autoconf bison flex gcc g++ git libprotobuf-dev libnl-route-3-dev libtool make pkg-config protobuf-compiler util-linux
+      - name: red (cpu.cc from master)
+        run: |
+          git checkout -q origin/master -- cpu.cc
+          make -j4
+          set +e
+          sudo ./tests/cpu_affinity_lock_test.sh ./nsjail
+          rc=$?
+          set -e
+          echo "master cpu.cc exit=$rc"
+          # The test is expected to FAIL (nonzero, and specifically not a 77 skip) against
+          # unpatched master: that's the bug reproducing (the widen attempt succeeds).
+          test $rc -ne 0 -a $rc -ne 77 || { echo "UNEXPECTED: bug not reproduced on master"; exit 1; }
+      - name: green (fix)
+        run: |
+          git checkout -q HEAD -- cpu.cc
+          make -j4
+          sudo ./tests/cpu_affinity_lock_test.sh ./nsjail
+      - name: make test with fix
+        run: |
+          sudo make test 2>&1 | tail -60
