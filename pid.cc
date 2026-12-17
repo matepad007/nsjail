@@ -21,12 +21,10 @@
 
 #include "pid.h"
 
-#include <errno.h>
 #include <linux/sched.h>
 #include <sched.h>
 #include <signal.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -39,21 +37,8 @@ namespace pid {
 static pid_t sandboxeePid = -1;
 
 static void forwardSignal(int signo) {
-	char buf[64];
-	int len = snprintf(buf, sizeof(buf), "DIAG forwardSignal: signo=%d sandboxeePid=%d\n",
-	    signo, (int)sandboxeePid);
-	if (len > 0) {
-		ssize_t unused = write(STDERR_FILENO, buf, (size_t)len);
-		(void)unused;
-	}
 	if (sandboxeePid > 0) {
-		int rc = kill(sandboxeePid, signo);
-		len = snprintf(buf, sizeof(buf), "DIAG forwardSignal: kill() rc=%d errno=%d\n", rc,
-		    rc == -1 ? errno : 0);
-		if (len > 0) {
-			ssize_t unused = write(STDERR_FILENO, buf, (size_t)len);
-			(void)unused;
-		}
+		kill(sandboxeePid, signo);
 	}
 }
 
