@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Regression test for: setsid() returning EPERM because nsjail is already a session
+leader (e.g. nsjail running as PID 1 of its own PID namespace, as when it's the
+entrypoint of `docker run -it`) used to leave any already-acquired controlling
+terminal attached to the sandboxed process, even though nsjail's default (no
+--skip_setsid) behaviour is supposed to guarantee none.
+
+Reproduces the precondition directly: become a session leader with no controlling
+terminal, then open a pty slave without O_NOCTTY to auto-acquire it as one (the
+same thing a container runtime effectively arranges for `docker run -it`), then
+exec nsjail.
+"""
+import os
+import pty
+import sys
+
+
+def main() -> int:
+    nsjail_bin = sys.argv[1] if len(sys.argv) > 1 else "./nsjail"
+    if not os.path.isfile(nsjail_bin) or not os.access(nsjail_bin, os.X_OK):
+        print(f"FAIL: nsjail binary not found at '{nsjail_bin}'", file=sys.stderr)
+        return 1
+
+    master_fd, slave_fd = pty.openpty()
+    slave_path = os.ttyname(slave_fd)
+    os.close(slave_fd)
+
+    pid = os.fork()
+    if pid == 0:
+        # Child: become a session leader with no controlling terminal yet, then open
+        # the pty slave WITHOUT O_NOCTTY to auto-acquire it as one - matches how
+        # nsjail ends up PID 1 of its own session with a real pty already attached.
+        os.setsid()
+        fd = os.open(slave_path, os.O_RDWR)
+        os.dup2(fd, 0)
+        os.dup2(fd, 1)
+        os.dup2(fd, 2)
+        if fd > 2:
+            os.close(fd)
+        os.execvp(
+            nsjail_bin,
+            [
+                nsjail_bin, "-q", "-Me", "--disable_clone_newuser", "--chroot", "/",
+                "--", "/bin/sh", "-c",
+                "exec 3<>/dev/tty 2>/dev/null && echo HAS_CTTY || echo NO_CTTY",
+            ],
+        )
+        os._exit(127)
+
+    output = b""
+    while True:
+        try:
+            chunk = os.read(master_fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        output += chunk
+    os.waitpid(pid, 0)
+    text = output.decode(errors="replace")
+    print(text, end="")
+
+    if "HAS_CTTY" in text:
+        print(
+            "FAIL: sandboxed process retained a controlling terminal despite the "
+            "default setsid() detachment",
+            file=sys.stderr,
+        )
+        return 1
+    if "NO_CTTY" not in text:
+        print("FAIL: unexpected output, test harness itself may be broken", file=sys.stderr)
+        return 1
+    print("PASS: sandboxed process has no controlling terminal")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
