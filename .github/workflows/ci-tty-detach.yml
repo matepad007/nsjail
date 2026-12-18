@@ -15,9 +15,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq autoconf bison flex gcc g++ git libprotobuf-dev libnl-route-3-dev libtool make pkg-config protobuf-compiler
-      - name: red (contain.cc from master)
+      - name: red (contain.cc, util.cc from master)
         run: |
-          git checkout -q origin/master -- contain.cc
+          git checkout -q origin/master -- contain.cc util.cc
           make -j4
           set +e
           sudo ./tests/tty_detach_test.sh ./nsjail
@@ -29,7 +29,7 @@ jobs:
           test $rc -ne 0 -a $rc -ne 77 || { echo "UNEXPECTED: bug not reproduced on master"; exit 1; }
       - name: green (fix)
         run: |
-          git checkout -q HEAD -- contain.cc
+          git checkout -q HEAD -- contain.cc util.cc
           make -j4
           sudo ./tests/tty_detach_test.sh ./nsjail
       - name: make test with fix
