@@ -1,0 +1,37 @@
+name: tty-detach-test
+on:
+  push:
+    branches: [tty-detach-ci]
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq autoconf bison flex gcc g++ git libprotobuf-dev libnl-route-3-dev libtool make pkg-config protobuf-compiler
+      - name: red (contain.cc from master)
+        run: |
+          git checkout -q origin/master -- contain.cc
+          make -j4
+          set +e
+          sudo ./tests/tty_detach_test.sh ./nsjail
+          rc=$?
+          set -e
+          echo "master contain.cc exit=$rc"
+          # Expected to FAIL (nonzero, not a 77 skip) against unpatched master: that's
+          # the bug reproducing (sandboxed process retains the controlling terminal).
+          test $rc -ne 0 -a $rc -ne 77 || { echo "UNEXPECTED: bug not reproduced on master"; exit 1; }
+      - name: green (fix)
+        run: |
+          git checkout -q HEAD -- contain.cc
+          make -j4
+          sudo ./tests/tty_detach_test.sh ./nsjail
+      - name: make test with fix
+        run: |
+          sudo make test 2>&1 | tail -80
