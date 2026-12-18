@@ -43,9 +43,13 @@ def main() -> int:
         os.execvp(
             nsjail_bin,
             [
-                nsjail_bin, "-Me", "--disable_clone_newuser", "--chroot", "/",
+                nsjail_bin, "-q", "-Me", "--disable_clone_newuser", "--chroot", "/",
                 "--", "/bin/sh", "-c",
-                "exec 3<>/dev/tty 2>/dev/null && echo HAS_CTTY || echo NO_CTTY",
+                # A bare 'exec 3<>/dev/tty' is POSIX-mandated to terminate a
+                # non-interactive shell outright if the redirection fails - wrap it
+                # in a subshell so only the subshell dies and the exit status can
+                # still be chained normally.
+                "(exec 3<>/dev/tty) 2>/dev/null && echo HAS_CTTY || echo NO_CTTY",
             ],
         )
         os._exit(127)
