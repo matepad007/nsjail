@@ -24,28 +24,43 @@ def main() -> int:
     master_fd, slave_fd = pty.openpty()
     slave_path = os.ttyname(slave_fd)
     os.close(slave_fd)
+    err_r, err_w = os.pipe()
 
     pid = os.fork()
     if pid == 0:
         # Child: become a session leader with no controlling terminal yet, then open
         # the pty slave WITHOUT O_NOCTTY to auto-acquire it as one - matches how
         # nsjail ends up PID 1 of its own session with a real pty already attached.
+        os.close(err_r)
         os.setsid()
         fd = os.open(slave_path, os.O_RDWR)
         os.dup2(fd, 0)
         os.dup2(fd, 1)
-        os.dup2(fd, 2)
+        os.dup2(err_w, 2)
         if fd > 2:
             os.close(fd)
+        os.close(err_w)
         os.execvp(
             nsjail_bin,
             [
-                nsjail_bin, "-q", "-Me", "--disable_clone_newuser", "--chroot", "/",
+                nsjail_bin, "-Me", "--disable_clone_newuser", "--chroot", "/",
                 "--", "/bin/sh", "-c",
                 "exec 3<>/dev/tty 2>/dev/null && echo HAS_CTTY || echo NO_CTTY",
             ],
         )
         os._exit(127)
+
+    os.close(err_w)
+    stderr_output = b""
+    while True:
+        try:
+            chunk = os.read(err_r, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        stderr_output += chunk
+    print(f"DIAG: nsjail stderr: {stderr_output.decode(errors='replace')!r}", file=sys.stderr)
 
     output = b""
     while True:
