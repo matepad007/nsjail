@@ -51,12 +51,20 @@ def main() -> int:
     while True:
         try:
             chunk = os.read(master_fd, 4096)
-        except OSError:
+        except OSError as e:
+            print(f"DIAG: master read raised {e!r}", file=sys.stderr)
             break
         if not chunk:
+            print("DIAG: master read got EOF", file=sys.stderr)
             break
         output += chunk
-    os.waitpid(pid, 0)
+    _, status = os.waitpid(pid, 0)
+    if os.WIFSIGNALED(status):
+        print(f"DIAG: child killed by signal {os.WTERMSIG(status)}", file=sys.stderr)
+    elif os.WIFEXITED(status):
+        print(f"DIAG: child exited with status {os.WEXITSTATUS(status)}", file=sys.stderr)
+    else:
+        print(f"DIAG: child wait status {status}", file=sys.stderr)
     text = output.decode(errors="replace")
     print(text, end="")
 
