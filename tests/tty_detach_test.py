@@ -55,7 +55,7 @@ def main() -> int:
         os._exit(127)
 
     os.close(err_w)
-    stderr_output = b""
+    stderr_chunks = []
     while True:
         try:
             chunk = os.read(err_r, 4096)
@@ -63,28 +63,19 @@ def main() -> int:
             break
         if not chunk:
             break
-        stderr_output += chunk
-    print(f"DIAG: nsjail stderr: {stderr_output.decode(errors='replace')!r}", file=sys.stderr)
+        stderr_chunks.append(chunk)
 
-    output = b""
+    output_chunks = []
     while True:
         try:
             chunk = os.read(master_fd, 4096)
-        except OSError as e:
-            print(f"DIAG: master read raised {e!r}", file=sys.stderr)
+        except OSError:
             break
         if not chunk:
-            print("DIAG: master read got EOF", file=sys.stderr)
             break
-        output += chunk
-    _, status = os.waitpid(pid, 0)
-    if os.WIFSIGNALED(status):
-        print(f"DIAG: child killed by signal {os.WTERMSIG(status)}", file=sys.stderr)
-    elif os.WIFEXITED(status):
-        print(f"DIAG: child exited with status {os.WEXITSTATUS(status)}", file=sys.stderr)
-    else:
-        print(f"DIAG: child wait status {status}", file=sys.stderr)
-    text = output.decode(errors="replace")
+        output_chunks.append(chunk)
+    os.waitpid(pid, 0)
+    text = b"".join(output_chunks).decode(errors="replace")
     print(text, end="")
 
     if "HAS_CTTY" in text:
@@ -95,7 +86,11 @@ def main() -> int:
         )
         return 1
     if "NO_CTTY" not in text:
-        print("FAIL: unexpected output, test harness itself may be broken", file=sys.stderr)
+        stderr_text = b"".join(stderr_chunks).decode(errors="replace")
+        print(
+            f"FAIL: unexpected output, nsjail stderr was: {stderr_text!r}",
+            file=sys.stderr,
+        )
         return 1
     print("PASS: sandboxed process has no controlling terminal")
     return 0
